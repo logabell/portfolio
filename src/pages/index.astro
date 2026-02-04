@@ -43,7 +43,7 @@ const socialLinks = [
   <div style="min-height: 100vh; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1rem;">
     <div style="text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2.5rem;">
       <!-- Name -->
-      <h1 
+      <h1
         style="
           font-family: 'Space Grotesk', sans-serif;
           font-size: clamp(3rem, 10vw, 6rem);
@@ -58,13 +58,26 @@ const socialLinks = [
         onmouseover="this.style.transform='scale(1.005)';"
         onmouseout="this.style.transform='scale(1)'; this.style.letterSpacing='-0.02em';"
       >
-        Logan Abell
+        abell.tech
       </h1>
-      
+
+      <!-- Subtitle -->
+      <p
+        style="
+          font-family: var(--font-mono);
+          font-size: 0.875rem;
+          color: var(--color-text-muted);
+          margin: 0;
+          font-style: italic;
+        "
+      >
+        <span style="color: var(--color-text-secondary); font-weight: 600;">*</span> a tech blog authored by a real human
+      </p>
+
       <!-- Social Icons -->
-      <div 
-        style="display: flex; align-items: center; justify-content: center; gap: 2rem; flex-wrap: wrap;" 
-        role="list" 
+      <div
+        style="display: flex; align-items: center; justify-content: center; gap: 2rem; flex-wrap: wrap;"
+        role="list"
         aria-label="Social links"
       >
         {socialLinks.map((link) => (
