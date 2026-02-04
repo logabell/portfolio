@@ -1,0 +1,292 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { Search, X } from 'lucide-astro';
+---
+
+<BaseLayout title="Search | Logan Abell" description="Search blog posts">
+  <div style="min-height: 100vh; padding-top: 6rem; padding-bottom: 4rem; padding-left: 1rem; padding-right: 1rem; width: 100%; overflow-x: hidden;">
+    <div style="max-width: 42rem; margin-left: auto; margin-right: auto; width: 100%;">
+      
+      <!-- Search Header -->
+      <div style="text-align: center; margin-bottom: 3rem;">
+        <h1 class="text-heading text-primary" style="margin-bottom: 0.5rem;">Search</h1>
+        <p class="text-secondary" style="font-style: italic;">Search any article ...</p>
+      </div>
+      
+      <!-- Search Input -->
+      <div style="position: relative; margin-bottom: 2rem;">
+        <div style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--color-text-muted); pointer-events: none;">
+          <Search size={20} />
+        </div>
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Search articles..."
+          style="width: 100%; padding: 1rem 1rem 1rem 3rem; font-size: 1rem; background-color: var(--color-bg-secondary); border: 1px solid var(--color-border); border-radius: 0.5rem; color: var(--color-text-primary); outline: none; transition: border-color 0.2s;"
+          autocomplete="off"
+        />
+        <button
+          id="clear-search"
+          style="position: absolute; right: 1rem; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--color-text-muted); cursor: pointer; display: none; padding: 0.25rem;"
+          aria-label="Clear search"
+        >
+          <X size={18} />
+        </button>
+      </div>
+      
+      <!-- Results Count -->
+      <div id="results-count" style="margin-bottom: 1.5rem; color: var(--color-text-muted); font-size: 0.875rem;"></div>
+      
+      <!-- Search Results -->
+      <div id="search-results" style="display: flex; flex-direction: column; gap: 2rem;"></div>
+      
+      <!-- No Results State -->
+      <div id="no-results" style="display: none; text-align: center; padding: 3rem 0; color: var(--color-text-muted);">
+        <p>No results found</p>
+        <p style="font-size: 0.875rem; margin-top: 0.5rem;">Try different search terms</p>
+      </div>
+      
+      <!-- Initial State -->
+      <div id="initial-state" style="text-align: center; padding: 3rem 0; color: var(--color-text-muted);">
+        <p>Type to search articles...</p>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import Fuse from 'fuse.js';
+  
+  interface Post {
+    slug: string;
+    title: string;
+    pubDatetime: string;
+    description: string;
+    content: string;
+    tags: string[];
+  }
+  
+  let allPosts: Post[] = [];
+  let fuse: Fuse<Post>;
+  let searchTimeout: ReturnType<typeof setTimeout>;
+  
+  const searchInput = document.getElementById('search-input') as HTMLInputElement;
+  const clearButton = document.getElementById('clear-search') as HTMLButtonElement;
+  const resultsCount = document.getElementById('results-count') as HTMLDivElement;
+  const searchResults = document.getElementById('search-results') as HTMLDivElement;
+  const noResults = document.getElementById('no-results') as HTMLDivElement;
+  const initialState = document.getElementById('initial-state') as HTMLDivElement;
+  
+  // Load posts and initialize Fuse
+  async function initSearch(): Promise<void> {
+    try {
+      const response = await fetch('/api/posts.json');
+      allPosts = await response.json();
+      
+      fuse = new Fuse(allPosts, {
+        keys: [
+          { name: 'title', weight: 2 },
+          { name: 'description', weight: 1.5 },
+          { name: 'content', weight: 1 },
+          { name: 'tags', weight: 1.5 }
+        ],
+        threshold: 0.3,
+        includeMatches: true,
+        minMatchCharLength: 1
+      });
+      
+      // Check for query param
+      const params = new URLSearchParams(window.location.search);
+      const query = params.get('q');
+      if (query) {
+        searchInput.value = query;
+        performSearch(query);
+      }
+    } catch (error) {
+      console.error('Failed to load posts:', error);
+    }
+  }
+  
+  function formatDate(dateString: string): string {
+    const date = new Date(dateString);
+    return new Intl.DateTimeFormat('en-US', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    }).format(date);
+  }
+  
+  function calculateReadingTime(content: string): string {
+    const wordsPerMinute = 200;
+    const words = content.trim().split(/\s+/).length;
+    const minutes = Math.ceil(words / wordsPerMinute);
+    return `${minutes} min read`;
+  }
+  
+  function highlightText(text: string, matches: readonly Fuse.FuseResultMatch[]): string {
+    if (!matches || matches.length === 0) return text;
+    
+    let highlighted = text;
+    const indices: [number, number][] = [];
+    
+    matches.forEach(match => {
+      if (match.indices) {
+        match.indices.forEach((idx: [number, number]) => {
+          indices.push(idx);
+        });
+      }
+    });
+    
+    // Sort indices in reverse order to replace from end to start
+    indices.sort((a, b) => b[0] - a[0]);
+    
+    // Remove overlapping indices
+    const uniqueIndices: [number, number][] = [];
+    indices.forEach(idx => {
+      const overlap = uniqueIndices.some(u => 
+        (idx[0] >= u[0] && idx[0] <= u[1]) || 
+        (idx[1] >= u[0] && idx[1] <= u[1])
+      );
+      if (!overlap) {
+        uniqueIndices.push(idx);
+      }
+    });
+    
+    uniqueIndices.forEach(([start, end]) => {
+      const before = highlighted.slice(0, start);
+      const match = highlighted.slice(start, end + 1);
+      const after = highlighted.slice(end + 1);
+      highlighted = `${before}<mark style="background-color: #505050; color: #ffffff; padding: 0.125rem 0.25rem; border-radius: 0.125rem;">${match}</mark>${after}`;
+    });
+    
+    return highlighted;
+  }
+  
+  function getSnippet(content: string, matches: readonly Fuse.FuseResultMatch[]): string {
+    if (!matches || matches.length === 0) {
+      return content.slice(0, 200) + '...';
+    }
+    
+    // Find the first match in content
+    const contentMatch = matches.find(m => m.key === 'content');
+    if (contentMatch && contentMatch.indices && contentMatch.indices.length > 0) {
+      const [start] = contentMatch.indices[0];
+      const snippetStart = Math.max(0, start - 80);
+      const snippetEnd = Math.min(content.length, start + 120);
+      let snippet = content.slice(snippetStart, snippetEnd);
+      if (snippetStart > 0) snippet = '...' + snippet;
+      if (snippetEnd < content.length) snippet = snippet + '...';
+      return snippet;
+    }
+    
+    return content.slice(0, 200) + '...';
+  }
+  
+  function performSearch(query: string): void {
+    if (!query.trim()) {
+      searchResults.innerHTML = '';
+      resultsCount.textContent = '';
+      noResults.style.display = 'none';
+      initialState.style.display = 'block';
+      clearButton.style.display = 'none';
+      updateURL('');
+      return;
+    }
+    
+    clearButton.style.display = 'block';
+    initialState.style.display = 'none';
+    
+    const results = fuse.search(query);
+    
+    if (results.length === 0) {
+      searchResults.innerHTML = '';
+      resultsCount.textContent = '';
+      noResults.style.display = 'block';
+    } else {
+      noResults.style.display = 'none';
+      resultsCount.textContent = `${results.length} result${results.length === 1 ? '' : 's'} for "${query}"`;
+      
+      searchResults.innerHTML = results.map(result => {
+        const post = result.item;
+        const matches = result.matches || [];
+        
+        const titleHighlighted = highlightText(post.title, matches.filter(m => m.key === 'title'));
+        const descriptionHighlighted = highlightText(post.description, matches.filter(m => m.key === 'description'));
+        const snippet = getSnippet(post.content, matches);
+        const snippetHighlighted = highlightText(snippet, matches.filter(m => m.key === 'content'));
+        
+        return `
+          <article style="border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 2rem;">
+            <a href="/posts/${post.slug}" style="text-decoration: none; display: block;">
+              <h2 style="font-size: 1.25rem; font-weight: 500; color: var(--color-text-secondary); margin-bottom: 0.5rem; transition: color 0.2s;" class="search-result-title">
+                ${titleHighlighted}
+              </h2>
+              <div style="font-size: 0.875rem; color: var(--color-text-muted); margin-bottom: 0.75rem; font-family: var(--font-mono);">
+                <time datetime="${post.pubDatetime}">${formatDate(post.pubDatetime)}</time>
+                <span style="margin: 0 0.5rem;">·</span>
+                <span>${calculateReadingTime(post.content)}</span>
+              </div>
+              <p style="color: var(--color-text-secondary); font-size: 0.9375rem; line-height: 1.6; margin-bottom: 0.5rem;">
+                ${descriptionHighlighted}
+              </p>
+              <p style="color: var(--color-text-muted); font-size: 0.875rem; line-height: 1.5;">
+                ${snippetHighlighted}
+              </p>
+            </a>
+          </article>
+        `;
+      }).join('');
+    }
+    
+    updateURL(query);
+  }
+  
+  function updateURL(query: string): void {
+    const url = new URL(window.location.href);
+    if (query) {
+      url.searchParams.set('q', query);
+    } else {
+      url.searchParams.delete('q');
+    }
+    window.history.replaceState({}, '', url);
+  }
+  
+  // Event listeners
+  searchInput.addEventListener('input', (e) => {
+    const query = (e.target as HTMLInputElement).value;
+    
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => {
+      performSearch(query);
+    }, 300);
+  });
+  
+  clearButton.addEventListener('click', () => {
+    searchInput.value = '';
+    searchInput.focus();
+    performSearch('');
+  });
+  
+  // Focus search input on load
+  searchInput.focus();
+  
+  // Initialize
+  initSearch();
+</script>
+
+<style>
+  .search-result-title:hover {
+    color: var(--color-text-primary) !important;
+  }
+  
+  #search-input:focus {
+    border-color: var(--color-text-muted);
+  }
+  
+  mark {
+    background-color: #505050;
+    color: #ffffff;
+    padding: 0.125rem 0.25rem;
+    border-radius: 0.125rem;
+  }
+</style>

@@ -1,8 +1,19 @@
-<canvas id="ascii-background" style="position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0;"></canvas>
+---
+export interface Props {
+  deadZone?: boolean;
+  deadZoneWidth?: string;
+}
+
+const { deadZone = false, deadZoneWidth = '42rem' } = Astro.props;
+---
+
+<canvas id="ascii-background" data-dead-zone={deadZone} data-dead-zone-width={deadZoneWidth} style="position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0;"></canvas>
 
 <script>
   const canvas = document.getElementById('ascii-background');
   const ctx = canvas.getContext('2d');
+  const deadZone = canvas.dataset.deadZone === 'true';
+  const deadZoneWidth = parseFloat(canvas.dataset.deadZoneWidth) || 42;
   
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const isMobile = window.matchMedia('(pointer: coarse)').matches;
@@ -31,10 +42,11 @@
     flowScale: 0.06,
     flowEvolutionSpeed: 0.0003,
     
-    baseOpacity: prefersReducedMotion ? 0.22 : 0.38,
-    minOpacity: 0.10,
-    flowOpacityMultiplier: 2.0,
-    minTrailOpacity: 0.15,
+    // Ultra-low opacity for dead zone mode
+    baseOpacity: deadZone ? 0.02 : (prefersReducedMotion ? 0.03 : 0.06),
+    minOpacity: deadZone ? 0.01 : 0.02,
+    flowOpacityMultiplier: deadZone ? 0.8 : 1.2,
+    minTrailOpacity: deadZone ? 0.02 : 0.04,
     
     fadeRate: 0.004,
     trailFadeRate: 0.006,
@@ -44,11 +56,11 @@
     charUpdateThreshold: 0.12,
     minCharHoldTime: 25,
     
-    maxFlickers: 2,
-    flickerDuration: 50,
-    flickerSpawnRate: 0.06,
-    flickerMaxBrightness: 160,
-    flickerMaxOpacity: 0.75,
+    maxFlickers: deadZone ? 0 : 1,
+    flickerDuration: 40,
+    flickerSpawnRate: 0.03,
+    flickerMaxBrightness: deadZone ? 40 : 60,
+    flickerMaxOpacity: deadZone ? 0.06 : 0.12,
     
     charSet: {
       sparse:   ['·', '˙', ':', '∙', '∘', '◦'],
@@ -75,6 +87,7 @@
   let lastSpawnTime = 0;
   let updateOffset = 0;
   let breathingPhase = 0;
+  let deadZoneCols = { start: 0, end: 0 };
   
   class Cluster {
     constructor(x, y) {
@@ -95,7 +108,6 @@
     update() {
       this.age++;
       
-      // Breathing pulse
       const breathCycle = Math.sin(breathingPhase + this.breathOffset) * 0.15;
       
       this.history.push({ x: this.x, y: this.y, intensity: this.intensity });
@@ -103,11 +115,9 @@
         this.history.shift();
       }
       
-      // Organic drift with bias toward empty space
       this.vx += (Math.random() - 0.5) * config.velocityChangeRate;
       this.vy += (Math.random() - 0.5) * config.velocityChangeRate;
       
-      // Add bias toward empty quadrants
       const myQx = Math.floor((this.x / config.cols) * 2);
       const myQy = Math.floor((this.y / config.rows) * 2);
       let emptyBiasX = 0;
@@ -118,7 +128,6 @@
         const otherQx = Math.floor((other.x / config.cols) * 2);
         const otherQy = Math.floor((other.y / config.rows) * 2);
         
-        // Push away from other clusters
         const dx = this.x - other.x;
         const dy = this.y - other.y;
         const dist = Math.sqrt(dx * dx + dy * dy);
@@ -144,7 +153,18 @@
       if (this.y < -this.radius) this.y = config.rows + this.radius;
       if (this.y > config.rows + this.radius) this.y = -this.radius;
       
-      // Lifecycle with breathing
+      // Keep out of dead zone
+      if (deadZone) {
+        const buffer = 5;
+        if (this.x > deadZoneCols.start - buffer && this.x < deadZoneCols.end + buffer) {
+          if (this.x < (deadZoneCols.start + deadZoneCols.end) / 2) {
+            this.x = deadZoneCols.start - buffer;
+          } else {
+            this.x = deadZoneCols.end + buffer;
+          }
+        }
+      }
+      
       switch (this.state) {
         case 'growing':
           this.radius += config.clusterGrowthRate;
@@ -155,7 +175,6 @@
           break;
           
         case 'mature':
-          // Gentle breathing pulse
           this.intensity = 0.55 + breathCycle + Math.sin(this.age * 0.03) * 0.08;
           if (this.age > config.matureAge) {
             this.state = 'decaying';
@@ -165,7 +184,7 @@
         case 'decaying':
           this.radius -= config.clusterDecayRate;
           this.intensity -= config.fadeRate * 2;
-          this.intensity += breathCycle * 0.5; // Continue breathing while fading
+          this.intensity += breathCycle * 0.5;
           if (this.radius <= config.minClusterRadius * 0.4 || this.intensity <= 0.08) {
             this.state = 'dead';
           }
@@ -184,13 +203,10 @@
       let strength;
       
       if (normalizedDist < 0.4) {
-        // Core - dense
         strength = 0.8 + (0.4 - normalizedDist) * 0.5;
       } else if (normalizedDist < 0.8) {
-        // Middle - medium
         strength = 0.6 - (normalizedDist - 0.4) * 0.5;
       } else {
-        // Edge - fading
         strength = 0.4 - (normalizedDist - 0.8) * 2;
       }
       
@@ -222,14 +238,12 @@
     update() {
       this.age++;
       
-      // Candle flicker pattern
       const flicker = Math.sin(this.age * 0.25 + this.phase) * 0.35 + 
                      Math.sin(this.age * 0.6 + this.phase * 1.5) * 0.2 +
                      Math.sin(this.age * 1.1) * 0.12;
       
       this.intensity = Math.max(0, this.baseIntensity + flicker);
       
-      // Fade in and out
       if (this.age < 12) {
         this.intensity *= (this.age / 12);
       } else if (this.age > this.maxAge - 18) {
@@ -241,7 +255,6 @@
   }
   
   function getQuadrantDensity(qx, qy) {
-    // Check how many clusters are in this quadrant
     let count = 0;
     const qWidth = config.cols / 2;
     const qHeight = config.rows / 2;
@@ -275,9 +288,7 @@
       let attempts = 0;
       let x, y;
       
-      // Spawn in emptiest quadrant
       do {
-        // Find quadrant with lowest density
         let minDensity = Infinity;
         let bestQuadrant = { x: 0, y: 0 };
         
@@ -302,6 +313,11 @@
   }
   
   function isValidSpawnPosition(x, y) {
+    // Check if position is in dead zone
+    if (deadZone && x >= deadZoneCols.start && x <= deadZoneCols.end) {
+      return false;
+    }
+    
     for (const cluster of clusters) {
       const dx = x - cluster.x;
       const dy = y - cluster.y;
@@ -317,17 +333,14 @@
     
     do {
       if (nearX !== undefined && nearY !== undefined) {
-        // Spawn near parent but bias toward empty space
         x = nearX + (Math.random() - 0.5) * 40;
         y = nearY + (Math.random() - 0.5) * 40;
         
-        // If too close to edge, wrap to other side
         if (x < 0) x = config.cols + x;
         if (x > config.cols) x = x - config.cols;
         if (y < 0) y = config.rows + y;
         if (y > config.rows) y = y - config.rows;
       } else {
-        // Find emptiest quadrant
         let minDensity = Infinity;
         let bestQuadrant = { x: 0, y: 0 };
         
@@ -356,13 +369,17 @@
     if (clusters.length === 0) return;
     if (Math.random() > config.flickerSpawnRate) return;
     
-    // Spawn at cluster center (heart of the organism)
     const cluster = clusters[Math.floor(Math.random() * clusters.length)];
     const angle = Math.random() * Math.PI * 2;
-    const dist = Math.random() * cluster.radius * 0.4; // Within core
+    const dist = Math.random() * cluster.radius * 0.4;
     
     const x = cluster.x + Math.cos(angle) * dist;
     const y = cluster.y + Math.sin(angle) * dist;
+    
+    // Don't spawn in dead zone
+    if (deadZone && x >= deadZoneCols.start && x <= deadZoneCols.end) {
+      return;
+    }
     
     if (x >= 0 && x < config.cols && y >= 0 && y < config.rows) {
       flickers.push(new Flicker(x, y, cluster));
@@ -390,7 +407,6 @@
       }
       
       if (influence.strength > 0) {
-        // Organic meandering flow
         const meander = Math.sin(dist * 0.15 + flowTime) * 0.3;
         flowX += (Math.cos(influence.angle) + meander) * influence.strength * 0.4;
         flowY += (Math.sin(influence.angle) + Math.cos(dist * 0.12)) * influence.strength * 0.4;
@@ -401,7 +417,6 @@
         }
       }
       
-      // Trail influence
       for (let i = 0; i < cluster.history.length; i++) {
         const hist = cluster.history[i];
         const hdx = x - hist.x;
@@ -415,7 +430,6 @@
       }
     }
     
-    // Meandering river flow between clusters
     if (clusters.length >= 2 && nearestCluster) {
       const secondNearest = clusters.find(c => c !== nearestCluster && 
         Math.sqrt((x - c.x) ** 2 + (y - c.y) ** 2) < nearestDist * 1.5);
@@ -430,7 +444,6 @@
       }
     }
     
-    // Very subtle ambient drift
     flowX += Math.sin(y * config.flowScale + flowTime) * 0.06;
     flowY += Math.cos(x * config.flowScale + flowTime * 0.7) * 0.06;
     
@@ -452,28 +465,25 @@
     
     if (isTrail && Math.random() > 0.35) return '';
     
-    // River edge characters
     if (isRiverEdge && Math.random() > 0.4) {
       const bankChars = config.charSet.bank;
       return bankChars[Math.floor(Math.random() * bankChars.length)];
     }
     
-    // River flow characters
     if (flowMagnitude > 0.1 && flowMagnitude < 1.0 && Math.random() > 0.3) {
       const normalizedAngle = ((flowAngle + Math.PI) % (Math.PI * 2)) / (Math.PI * 2);
       
       if (normalizedAngle < 0.2 || normalizedAngle >= 0.8) {
-        return config.charSet.river[0]; // ~
+        return config.charSet.river[0];
       } else if (normalizedAngle < 0.4) {
-        return config.charSet.bank[0]; // ◢
+        return config.charSet.bank[0];
       } else if (normalizedAngle < 0.6) {
-        return config.charSet.river[2]; // ≋
+        return config.charSet.river[2];
       } else if (normalizedAngle < 0.8) {
-        return config.charSet.bank[3]; // ◥
+        return config.charSet.bank[3];
       }
     }
     
-    // Depth/organic characters based on intensity
     let category;
     if (intensity > 0.65) {
       category = 'dense';
@@ -520,6 +530,13 @@
       const x = idx % config.cols;
       const cell = grid[y][x];
       
+      // Skip dead zone cells
+      if (deadZone && x >= deadZoneCols.start && x <= deadZoneCols.end) {
+        cell.char = '';
+        cell.intensity = 0;
+        continue;
+      }
+      
       const flow = calculateFlow(x, y);
       
       cell.flowX = flow.x;
@@ -545,7 +562,6 @@
         cell.trailFade = Math.max(0, cell.trailFade - config.trailFadeRate);
       }
       
-      // Update character with breathing consideration
       if (cell.holdTime === 0 && 
           (Math.abs(targetIntensity - cell.intensity) > config.charUpdateThreshold || 
            cell.age > 50 || wasTrail !== cell.isTrail || wasEdge !== cell.isRiverEdge)) {
@@ -574,6 +590,17 @@
     config.rows = Math.floor(55 / Math.sqrt(aspectRatio));
     config.baseCharSize = Math.min(width / config.cols, height / config.rows) * 0.6;
     
+    // Calculate dead zone columns
+    if (deadZone) {
+      const remSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const deadZonePx = deadZoneWidth * remSize;
+      const deadZoneRatio = deadZonePx / width;
+      const deadZoneColsCount = Math.floor(config.cols * deadZoneRatio);
+      const centerCol = Math.floor(config.cols / 2);
+      deadZoneCols.start = centerCol - Math.floor(deadZoneColsCount / 2);
+      deadZoneCols.end = centerCol + Math.floor(deadZoneColsCount / 2);
+    }
+    
     initGrid();
   }
   
@@ -584,9 +611,13 @@
     const cellWidth = width / config.cols;
     const cellHeight = height / config.rows;
     
-    // Render grid cells
     for (let y = 0; y < config.rows; y++) {
       for (let x = 0; x < config.cols; x++) {
+        // Skip dead zone
+        if (deadZone && x >= deadZoneCols.start && x <= deadZoneCols.end) {
+          continue;
+        }
+        
         const cell = grid[y][x];
         
         if (cell.char && cell.intensity > 0.02) {
@@ -596,7 +627,6 @@
             opacity *= (0.25 + cell.trailFade * 0.35);
           }
           
-          // Always-visible ambient flow in empty areas
           if (cell.intensity < 0.15) {
             const ambientFlow = Math.sin(x * 0.05 + flowTime) * 0.5 + 0.5;
             if (ambientFlow > 0.7 && Math.random() > 0.85) {
@@ -604,18 +634,15 @@
             }
           }
           
-          // Prominent trail paths
           if (cell.isTrail || cell.trailFade > 0.2) {
             opacity *= 2.0;
           }
           
-          // Brighter river paths
           const flowMagnitude = Math.sqrt(cell.flowX * cell.flowX + cell.flowY * cell.flowY);
           if (flowMagnitude > 0.15) {
             opacity *= config.flowOpacityMultiplier;
           }
           
-          // River edges slightly brighter
           if (cell.isRiverEdge) {
             opacity *= 1.15;
           }
@@ -635,10 +662,14 @@
       }
     }
     
-    // Render flickers (heart of the organism)
     for (const flicker of flickers) {
       const fx = Math.floor(flicker.x);
       const fy = Math.floor(flicker.y);
+      
+      // Skip flickers in dead zone
+      if (deadZone && fx >= deadZoneCols.start && fx <= deadZoneCols.end) {
+        continue;
+      }
       
       if (fx >= 0 && fx < config.cols && fy >= 0 && fy < config.rows) {
         const brightness = Math.floor(130 + flicker.intensity * (config.flickerMaxBrightness - 130));
@@ -674,11 +705,9 @@
         cluster.update();
       }
       
-      // Check for merges and track previous count
       const previousCount = clusters.length;
       clusters = clusters.filter(c => c.state !== 'dead');
       
-      // Immediate spawn if count dropped (merge or death)
       if (clusters.length < previousCount || clusters.length < config.minClusters) {
         if (clusters.length > 0) {
           const parent = clusters[Math.floor(Math.random() * clusters.length)];
@@ -688,7 +717,6 @@
         }
         lastSpawnTime = currentTime;
       } else if (clusters.length < config.minClusters && currentTime - lastSpawnTime > config.clusterSpawnDelay) {
-        // Backup: spawn if below minimum for too long
         if (clusters.length > 0) {
           const parent = clusters[Math.floor(Math.random() * clusters.length)];
           spawnCluster(parent.x, parent.y);

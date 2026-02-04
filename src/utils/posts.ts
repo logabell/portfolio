@@ -70,3 +70,37 @@ export function formatDate(date: Date): string {
     day: 'numeric',
   }).format(date);
 }
+
+export function formatShortDate(date: Date): string {
+  return new Intl.DateTimeFormat('en-US', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(date);
+}
+
+export function calculateReadingTime(content: string): string {
+  const wordsPerMinute = 200;
+  const words = content.trim().split(/\s+/).length;
+  const minutes = Math.ceil(words / wordsPerMinute);
+  return `${minutes} min read`;
+}
+
+export function groupPostsByMonth(posts: Post[]): Map<string, Post[]> {
+  const grouped = new Map<string, Post[]>();
+  
+  posts.forEach((post) => {
+    const date = new Date(post.pubDatetime);
+    const monthYear = new Intl.DateTimeFormat('en-US', {
+      month: 'long',
+      year: 'numeric',
+    }).format(date);
+    
+    if (!grouped.has(monthYear)) {
+      grouped.set(monthYear, []);
+    }
+    grouped.get(monthYear)!.push(post);
+  });
+  
+  return grouped;
+}

@@ -1,5 +1,7 @@
 ---
 import AsciiBackground from '../components/AsciiBackground.astro';
+import '../styles/global.css';
+import { Search } from 'lucide-astro';
 
 interface Props {
   title?: string;
@@ -63,6 +65,15 @@ const {
             aria-label="About"
           >
             ~/about
+          </a>
+          <a 
+            href="/search" 
+            style="font-size: 0.875rem; font-family: var(--font-mono); color: #b0b0b0; text-decoration: none; transition: color 0.15s ease; display: flex; align-items: center; gap: 0.25rem;"
+            onmouseover="this.style.color='#ffffff'" 
+            onmouseout="this.style.color='#b0b0b0'"
+            aria-label="Search"
+          >
+            <Search size={16} />
           </a>
         </div>
       </nav>
