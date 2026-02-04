@@ -11,33 +11,36 @@
     cols: 90,
     rows: 55,
     baseCharSize: 10,
-    frameInterval: 180,
+    frameInterval: 33,
     
     minClusters: 3,
-    maxClusters: 4,
-    clusterSpawnDelay: 6000,
-    clusterMinSeparation: 25,
+    maxClusters: 5,
+    clusterSpawnDelay: 1500,
+    clusterMinSeparation: 15,
     
-    minClusterRadius: 6,
-    maxClusterRadius: 22,
-    clusterGrowthRate: 0.035,
-    clusterDecayRate: 0.025,
-    matureAge: 350,
+    minClusterRadius: 7,
+    maxClusterRadius: 24,
+    clusterGrowthRate: 0.04,
+    clusterDecayRate: 0.028,
+    matureAge: 320,
     
-    clusterDriftSpeed: 0.0008,
-    velocityChangeRate: 0.0015,
+    clusterDriftSpeed: 0.001,
+    velocityChangeRate: 0.002,
+    separationForce: 0.05,
     
     flowScale: 0.06,
-    flowEvolutionSpeed: 0.00025,
+    flowEvolutionSpeed: 0.0003,
     
-    baseOpacity: prefersReducedMotion ? 0.18 : 0.28,
-    minOpacity: 0.06,
-    flowOpacityMultiplier: 1.6,
+    baseOpacity: prefersReducedMotion ? 0.22 : 0.38,
+    minOpacity: 0.10,
+    flowOpacityMultiplier: 2.0,
+    minTrailOpacity: 0.15,
     
     fadeRate: 0.004,
-    trailFadeRate: 0.015,
+    trailFadeRate: 0.006,
+    trailLength: 60,
     
-    charDensity: 0.65,
+    charDensity: 0.75,
     charUpdateThreshold: 0.12,
     minCharHoldTime: 25,
     
@@ -96,13 +99,38 @@
       const breathCycle = Math.sin(breathingPhase + this.breathOffset) * 0.15;
       
       this.history.push({ x: this.x, y: this.y, intensity: this.intensity });
-      if (this.history.length > 25) {
+      if (this.history.length > config.trailLength) {
         this.history.shift();
       }
       
-      // Gentle drift
+      // Organic drift with bias toward empty space
       this.vx += (Math.random() - 0.5) * config.velocityChangeRate;
       this.vy += (Math.random() - 0.5) * config.velocityChangeRate;
+      
+      // Add bias toward empty quadrants
+      const myQx = Math.floor((this.x / config.cols) * 2);
+      const myQy = Math.floor((this.y / config.rows) * 2);
+      let emptyBiasX = 0;
+      let emptyBiasY = 0;
+      
+      for (const other of clusters) {
+        if (other === this) continue;
+        const otherQx = Math.floor((other.x / config.cols) * 2);
+        const otherQy = Math.floor((other.y / config.rows) * 2);
+        
+        // Push away from other clusters
+        const dx = this.x - other.x;
+        const dy = this.y - other.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        
+        if (dist < 30 && dist > 0) {
+          emptyBiasX += (dx / dist) * config.separationForce;
+          emptyBiasY += (dy / dist) * config.separationForce;
+        }
+      }
+      
+      this.vx += emptyBiasX;
+      this.vy += emptyBiasY;
       
       this.vx *= 0.985;
       this.vy *= 0.985;
@@ -212,6 +240,33 @@
     }
   }
   
+  function getQuadrantDensity(qx, qy) {
+    // Check how many clusters are in this quadrant
+    let count = 0;
+    const qWidth = config.cols / 2;
+    const qHeight = config.rows / 2;
+    const qMinX = qx * qWidth;
+    const qMaxX = qMinX + qWidth;
+    const qMinY = qy * qHeight;
+    const qMaxY = qMinY + qHeight;
+    
+    for (const cluster of clusters) {
+      if (cluster.x >= qMinX && cluster.x < qMaxX && 
+          cluster.y >= qMinY && cluster.y < qMaxY) {
+        count++;
+      }
+    }
+    return count;
+  }
+  
+  function getSpawnPositionInQuadrant(qx, qy) {
+    const qWidth = config.cols / 2;
+    const qHeight = config.rows / 2;
+    const x = qx * qWidth + Math.random() * qWidth;
+    const y = qy * qHeight + Math.random() * qHeight;
+    return { x, y };
+  }
+  
   function initClusters() {
     clusters = [];
     const numClusters = config.minClusters + Math.floor(Math.random() * (config.maxClusters - config.minClusters + 1));
@@ -220,17 +275,27 @@
       let attempts = 0;
       let x, y;
       
-      // Try to spawn with separation
+      // Spawn in emptiest quadrant
       do {
-        const section = Math.floor(Math.random() * 4);
-        switch(section) {
-          case 0: x = Math.random() * (config.cols * 0.25); y = Math.random() * config.rows; break;
-          case 1: x = config.cols * 0.25 + Math.random() * (config.cols * 0.25); y = Math.random() * config.rows; break;
-          case 2: x = config.cols * 0.5 + Math.random() * (config.cols * 0.25); y = Math.random() * config.rows; break;
-          case 3: x = config.cols * 0.75 + Math.random() * (config.cols * 0.25); y = Math.random() * config.rows; break;
+        // Find quadrant with lowest density
+        let minDensity = Infinity;
+        let bestQuadrant = { x: 0, y: 0 };
+        
+        for (let qx = 0; qx < 2; qx++) {
+          for (let qy = 0; qy < 2; qy++) {
+            const density = getQuadrantDensity(qx, qy);
+            if (density < minDensity) {
+              minDensity = density;
+              bestQuadrant = { x: qx, y: qy };
+            }
+          }
         }
+        
+        const pos = getSpawnPositionInQuadrant(bestQuadrant.x, bestQuadrant.y);
+        x = pos.x;
+        y = pos.y;
         attempts++;
-      } while (attempts < 10 && !isValidSpawnPosition(x, y));
+      } while (attempts < 15 && !isValidSpawnPosition(x, y));
       
       clusters.push(new Cluster(x, y));
     }
@@ -252,19 +317,36 @@
     
     do {
       if (nearX !== undefined && nearY !== undefined) {
-        x = nearX + (Math.random() - 0.5) * 35;
-        y = nearY + (Math.random() - 0.5) * 35;
+        // Spawn near parent but bias toward empty space
+        x = nearX + (Math.random() - 0.5) * 40;
+        y = nearY + (Math.random() - 0.5) * 40;
+        
+        // If too close to edge, wrap to other side
+        if (x < 0) x = config.cols + x;
+        if (x > config.cols) x = x - config.cols;
+        if (y < 0) y = config.rows + y;
+        if (y > config.rows) y = y - config.rows;
       } else {
-        const section = Math.floor(Math.random() * 4);
-        switch(section) {
-          case 0: x = Math.random() * (config.cols * 0.25); y = Math.random() * config.rows; break;
-          case 1: x = config.cols * 0.25 + Math.random() * (config.cols * 0.25); y = Math.random() * config.rows; break;
-          case 2: x = config.cols * 0.5 + Math.random() * (config.cols * 0.25); y = Math.random() * config.rows; break;
-          case 3: x = config.cols * 0.75 + Math.random() * (config.cols * 0.25); y = Math.random() * config.rows; break;
+        // Find emptiest quadrant
+        let minDensity = Infinity;
+        let bestQuadrant = { x: 0, y: 0 };
+        
+        for (let qx = 0; qx < 2; qx++) {
+          for (let qy = 0; qy < 2; qy++) {
+            const density = getQuadrantDensity(qx, qy);
+            if (density < minDensity) {
+              minDensity = density;
+              bestQuadrant = { x: qx, y: qy };
+            }
+          }
         }
+        
+        const pos = getSpawnPositionInQuadrant(bestQuadrant.x, bestQuadrant.y);
+        x = pos.x;
+        y = pos.y;
       }
       attempts++;
-    } while (attempts < 10 && !isValidSpawnPosition(x, y));
+    } while (attempts < 15 && !isValidSpawnPosition(x, y));
     
     clusters.push(new Cluster(x, y));
   }
@@ -514,6 +596,19 @@
             opacity *= (0.25 + cell.trailFade * 0.35);
           }
           
+          // Always-visible ambient flow in empty areas
+          if (cell.intensity < 0.15) {
+            const ambientFlow = Math.sin(x * 0.05 + flowTime) * 0.5 + 0.5;
+            if (ambientFlow > 0.7 && Math.random() > 0.85) {
+              opacity = Math.max(opacity, config.minTrailOpacity * ambientFlow);
+            }
+          }
+          
+          // Prominent trail paths
+          if (cell.isTrail || cell.trailFade > 0.2) {
+            opacity *= 2.0;
+          }
+          
           // Brighter river paths
           const flowMagnitude = Math.sqrt(cell.flowX * cell.flowX + cell.flowY * cell.flowY);
           if (flowMagnitude > 0.15) {
@@ -579,9 +674,21 @@
         cluster.update();
       }
       
+      // Check for merges and track previous count
+      const previousCount = clusters.length;
       clusters = clusters.filter(c => c.state !== 'dead');
       
-      if (clusters.length < config.minClusters && currentTime - lastSpawnTime > config.clusterSpawnDelay) {
+      // Immediate spawn if count dropped (merge or death)
+      if (clusters.length < previousCount || clusters.length < config.minClusters) {
+        if (clusters.length > 0) {
+          const parent = clusters[Math.floor(Math.random() * clusters.length)];
+          spawnCluster(parent.x, parent.y);
+        } else {
+          spawnCluster();
+        }
+        lastSpawnTime = currentTime;
+      } else if (clusters.length < config.minClusters && currentTime - lastSpawnTime > config.clusterSpawnDelay) {
+        // Backup: spawn if below minimum for too long
         if (clusters.length > 0) {
           const parent = clusters[Math.floor(Math.random() * clusters.length)];
           spawnCluster(parent.x, parent.y);
