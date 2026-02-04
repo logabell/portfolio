@@ -1,0 +1,96 @@
+---
+import AsciiBackground from '../components/AsciiBackground.astro';
+
+interface Props {
+  title?: string;
+  description?: string;
+  showNav?: boolean;
+}
+
+const { 
+  title = 'Logan Abell', 
+  description = 'Personal portfolio and blog',
+  showNav = true 
+} = Astro.props;
+---
+
+<!DOCTYPE html>
+<html lang="en" style="overflow-x: hidden;">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+    <meta name="description" content={description} />
+    <title>{title}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  </head>
+  <body style="min-height: 100vh; position: relative; overflow-x: hidden; width: 100%; margin: 0; padding: 0; background-color: #2d2d2d; color: #ffffff;">
+    <!-- ASCII Background -->
+    <div style="position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0;">
+      <AsciiBackground />
+    </div>
+    
+    <!-- Navigation -->
+    {showNav && (
+      <nav style="position: fixed; top: 0; left: 0; z-index: 50; padding: 1.5rem;">
+        <div style="display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap;">
+          <a 
+            href="/" 
+            style="font-size: 0.875rem; font-family: var(--font-mono); color: #b0b0b0; text-decoration: none; transition: color 0.15s ease;"
+            onmouseover="this.style.color='#ffffff'" 
+            onmouseout="this.style.color='#b0b0b0'"
+            aria-label="Home"
+          >
+            ~/home
+          </a>
+          <a 
+            href="/posts" 
+            style="font-size: 0.875rem; font-family: var(--font-mono); color: #b0b0b0; text-decoration: none; transition: color 0.15s ease;"
+            onmouseover="this.style.color='#ffffff'" 
+            onmouseout="this.style.color='#b0b0b0'"
+            aria-label="Posts"
+          >
+            ~/posts
+          </a>
+          <a 
+            href="/about" 
+            style="font-size: 0.875rem; font-family: var(--font-mono); color: #b0b0b0; text-decoration: none; transition: color 0.15s ease;"
+            onmouseover="this.style.color='#ffffff'" 
+            onmouseout="this.style.color='#b0b0b0'"
+            aria-label="About"
+          >
+            ~/about
+          </a>
+        </div>
+      </nav>
+    )}
+    
+    <!-- Main Content -->
+    <main style="position: relative; z-index: 10; min-height: 100vh; width: 100%;">
+      <slot />
+    </main>
+    
+    <style is:global>
+      :root {
+        --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        --font-mono: 'JetBrains Mono', 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, monospace;
+        --font-display: 'Space Grotesk', sans-serif;
+      }
+      
+      body {
+        font-family: var(--font-sans);
+      }
+      
+      .font-mono {
+        font-family: var(--font-mono);
+      }
+      
+      .font-display {
+        font-family: var(--font-display);
+      }
+    </style>
+  </body>
+</html>

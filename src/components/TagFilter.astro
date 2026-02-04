@@ -1,0 +1,201 @@
+---
+export interface Props {
+  tags: string[];
+  selectedTags: string[];
+}
+
+const { tags, selectedTags } = Astro.props;
+---
+
+<div id="tag-filter" class="hidden fixed inset-0 z-50 flex items-start justify-center pt-24 px-4">
+  <!-- Backdrop -->
+  <div 
+    id="tag-backdrop" 
+    class="absolute inset-0 bg-bg-primary/80 backdrop-blur-sm"
+    aria-hidden="true"
+  ></div>
+  
+  <!-- Modal -->
+  <div 
+    class="relative w-full max-w-md bg-bg-secondary border border-border rounded-lg shadow-2xl overflow-hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Filter by tags"
+  >
+    <!-- Header -->
+    <div class="flex items-center justify-between px-6 py-4 border-b border-border-subtle">
+      <h2 class="text-sm font-mono text-secondary uppercase tracking-wider">Filter by Tags</h2>
+      <button 
+        id="close-tag-filter"
+        class="text-muted hover:text-primary transition-colors interactive p-1"
+        aria-label="Close filter"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    
+    <!-- Tags -->
+    <div class="p-6">
+      {tags.length === 0 ? (
+        <p class="text-muted text-sm text-center py-4">No tags available</p>
+      ) : (
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Available tags">
+          {tags.map((tag) => {
+            const isSelected = selectedTags.includes(tag);
+            return (
+              <button
+                type="button"
+                class={`tag-chip px-3 py-1.5 text-sm font-mono rounded-full border transition-all duration-200 interactive ${
+                  isSelected 
+                    ? 'bg-text-secondary text-bg-primary border-text-secondary' 
+                    : 'bg-transparent text-secondary border-border hover:border-text-muted'
+                }`}
+                data-tag={tag}
+                aria-pressed={isSelected}
+              >
+                {tag}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+    
+    <!-- Footer -->
+    <div class="flex items-center justify-between px-6 py-4 border-t border-border-subtle bg-bg-tertiary/30">
+      <button 
+        id="clear-tags"
+        class="text-sm text-muted hover:text-secondary transition-colors interactive"
+        disabled={selectedTags.length === 0}
+      >
+        Clear all
+      </button>
+      
+      <span class="text-xs font-mono text-muted">
+        {selectedTags.length} selected
+      </span>
+    </div>
+  </div>
+</div>
+
+<script>
+  const tagFilter = document.getElementById('tag-filter') as HTMLDivElement;
+  const tagBackdrop = document.getElementById('tag-backdrop') as HTMLDivElement;
+  const closeBtn = document.getElementById('close-tag-filter') as HTMLButtonElement;
+  const clearBtn = document.getElementById('clear-tags') as HTMLButtonElement;
+  const tagChips = document.querySelectorAll('.tag-chip') as NodeListOf<HTMLButtonElement>;
+  
+  let selectedTags: string[] = [];
+  
+  // Load initial state from URL
+  function loadStateFromURL(): void {
+    const params = new URLSearchParams(window.location.search);
+    const tagsParam = params.get('tags');
+    if (tagsParam) {
+      selectedTags = tagsParam.split(',').filter(Boolean);
+    }
+    updateUI();
+  }
+  
+  // Update UI based on selected tags
+  function updateUI(): void {
+    tagChips.forEach((chip) => {
+      const tag = chip.dataset.tag as string;
+      const isSelected = selectedTags.includes(tag);
+      chip.setAttribute('aria-pressed', String(isSelected));
+      
+      if (isSelected) {
+        chip.classList.remove('bg-transparent', 'text-secondary', 'border-border', 'hover:border-text-muted');
+        chip.classList.add('bg-text-secondary', 'text-bg-primary', 'border-text-secondary');
+      } else {
+        chip.classList.remove('bg-text-secondary', 'text-bg-primary', 'border-text-secondary');
+        chip.classList.add('bg-transparent', 'text-secondary', 'border-border', 'hover:border-text-muted');
+      }
+    });
+    
+    // Update footer
+    const countSpan = clearBtn.nextElementSibling as HTMLSpanElement;
+    countSpan.textContent = `${selectedTags.length} selected`;
+    clearBtn.disabled = selectedTags.length === 0;
+  }
+  
+  // Toggle tag selection
+  function toggleTag(tag: string): void {
+    const index = selectedTags.indexOf(tag);
+    if (index > -1) {
+      selectedTags.splice(index, 1);
+    } else {
+      selectedTags.push(tag);
+    }
+    updateUI();
+    updateURL();
+    dispatchFilterEvent();
+  }
+  
+  // Clear all tags
+  function clearAll(): void {
+    selectedTags = [];
+    updateUI();
+    updateURL();
+    dispatchFilterEvent();
+  }
+  
+  // Update URL
+  function updateURL(): void {
+    const params = new URLSearchParams(window.location.search);
+    if (selectedTags.length > 0) {
+      params.set('tags', selectedTags.join(','));
+    } else {
+      params.delete('tags');
+    }
+    const newUrl = `${window.location.pathname}${params.toString() ? '?' + params.toString() : ''}`;
+    window.history.replaceState({}, '', newUrl);
+  }
+  
+  // Dispatch filter event
+  function dispatchFilterEvent(): void {
+    window.dispatchEvent(new CustomEvent('tagFilterChange', { 
+      detail: { selectedTags } 
+    }));
+  }
+  
+  // Open/Close modal
+  export function openTagFilter(): void {
+    tagFilter.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    closeBtn.focus();
+  }
+  
+  export function closeTagFilter(): void {
+    tagFilter.classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+  
+  // Event listeners
+  tagChips.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      toggleTag(chip.dataset.tag as string);
+    });
+  });
+  
+  clearBtn.addEventListener('click', clearAll);
+  closeBtn.addEventListener('click', closeTagFilter);
+  tagBackdrop.addEventListener('click', closeTagFilter);
+  
+  // Keyboard navigation
+  tagFilter.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      closeTagFilter();
+    }
+  });
+  
+  // Initialize
+  loadStateFromURL();
+  
+  // Expose to window for external access
+  (window as any).openTagFilter = openTagFilter;
+  (window as any).closeTagFilter = closeTagFilter;
+</script>
