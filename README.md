@@ -1,43 +1,96 @@
-# Astro Starter Kit: Minimal
+# Logan Abell Portfolio
 
-```sh
-npm create astro@latest -- --template minimal
+A minimalist personal portfolio + blog built with Astro, featuring a custom ASCII cellular automata background.
+
+## Features
+
+- **Landing Page**: Clean centered layout with name and social links
+- **Blog**: Posts with infinite scroll, tag filtering, and search
+- **ASCII Background**: Custom WebGL shader mixing reaction-diffusion and diffusion-limited aggregation
+- **Grayscale Design**: Minimal, timeless aesthetic
+- **Static-First**: Fast, SEO-friendly static output
+
+## Tech Stack
+
+- [Astro](https://astro.build) - Static site generator
+- [Tailwind CSS](https://tailwindcss.com) - Styling
+- TypeScript - Type safety
+- Markdown - Content authoring
+
+## Project Structure
+
 ```
-
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
-
-## 🚀 Project Structure
-
-Inside of your Astro project, you'll see the following folders and files:
-
-```text
-/
-├── public/
 ├── src/
-│   └── pages/
-│       └── index.astro
-└── package.json
+│   ├── components/          # Reusable components
+│   │   ├── AsciiBackground.astro  # WebGL background
+│   │   ├── PostCard.astro         # Blog post card
+│   │   ├── TagFilter.astro        # Tag filter modal
+│   │   └── SearchModal.astro      # Search modal
+│   ├── layouts/             # Page layouts
+│   │   └── BaseLayout.astro
+│   ├── pages/               # Route pages
+│   │   ├── index.astro      # Landing page
+│   │   ├── about.astro      # About page
+│   │   ├── posts/
+│   │   │   ├── index.astro  # Posts list
+│   │   │   └── [slug].astro # Individual post
+│   │   └── api/
+│   │       └── posts.json.ts # Posts API
+│   ├── content/             # Content collections
+│   │   └── posts/           # Markdown posts
+│   ├── utils/               # Utilities
+│   │   └── posts.ts
+│   └── styles/
+│       └── global.css       # Global styles
+├── content.config.ts        # Content collection config
+└── astro.config.mjs         # Astro config
 ```
 
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
+## Getting Started
 
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
+```bash
+# Install dependencies
+npm install
 
-Any static assets, like images, can be placed in the `public/` directory.
+# Start dev server
+npm run dev
 
-## 🧞 Commands
+# Build for production
+npm run build
 
-All commands are run from the root of the project, from a terminal:
+# Preview production build
+npm run preview
+```
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
+## Content
 
-## 👀 Want to learn more?
+Posts are written in Markdown with frontmatter:
 
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+```yaml
+---
+title: "Post Title"
+pubDatetime: 2024-01-15T10:00:00Z
+description: "Brief description of the post"
+heroImage: "/images/posts/image.jpg"
+tags: ["coding", "tutorial"]
+---
+```
+
+## Design System
+
+- **Colors**: Grayscale palette (near-black to off-white)
+- **Typography**: Inter (sans-serif), JetBrains Mono (monospace)
+- **Spacing**: Consistent scale from 0.25rem to 6rem
+- **Background**: Low-opacity ASCII art with center vignette
+
+## Accessibility
+
+- Respects `prefers-reduced-motion`
+- Keyboard navigation support
+- Proper ARIA labels
+- Strong text contrast
+- Focus visible states
+
+## License
+
+MIT

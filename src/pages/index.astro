@@ -1,17 +1,96 @@
 ---
+import BaseLayout from '../layouts/BaseLayout.astro';
 
+const socialLinks = [
+  {
+    name: 'GitHub',
+    url: 'https://github.com/logabell',
+    icon: `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+    </svg>`
+  },
+  {
+    name: 'X',
+    url: 'https://x.com/cheugs_',
+    icon: `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 4l11.733 16h4.267l-11.733 -16z"></path>
+      <path d="M4 20l6.768 -6.768m2.46 -2.46l6.772 -6.772"></path>
+    </svg>`
+  },
+  {
+    name: 'YouTube',
+    url: 'https://www.youtube.com/@cheugs',
+    icon: `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2 8a4 4 0 0 1 4 -4h12a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-12a4 4 0 0 1 -4 -4v-8z"></path>
+      <path d="M10 9l5 3l-5 3z"></path>
+    </svg>`
+  },
+  {
+    name: 'LinkedIn',
+    url: 'https://www.linkedin.com/in/logan-abell',
+    icon: `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"></path>
+      <path d="M8 11l0 5"></path>
+      <path d="M8 8l0 .01"></path>
+      <path d="M12 16l0 -5"></path>
+      <path d="M16 16v-3a2 2 0 0 0 -4 0"></path>
+    </svg>`
+  }
+];
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<BaseLayout showNav={true}>
+  <div style="min-height: 100vh; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2.5rem;">
+      <!-- Name -->
+      <h1 
+        style="
+          font-family: 'Space Grotesk', sans-serif;
+          font-size: clamp(3rem, 10vw, 6rem);
+          font-weight: 700;
+          letter-spacing: -0.02em;
+          line-height: 1;
+          color: #ffffff;
+          margin: 0;
+          transition: all 0.3s ease;
+          cursor: default;
+        "
+        onmouseover="this.style.transform='scale(1.005)';"
+        onmouseout="this.style.transform='scale(1)'; this.style.letterSpacing='-0.02em';"
+      >
+        Logan Abell
+      </h1>
+      
+      <!-- Social Icons -->
+      <div 
+        style="display: flex; align-items: center; justify-content: center; gap: 2rem; flex-wrap: wrap;" 
+        role="list" 
+        aria-label="Social links"
+      >
+        {socialLinks.map((link) => (
+          <a
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            style="
+              color: #ffffff;
+              text-decoration: none;
+              transition: all 0.2s ease;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              padding: 0.5rem;
+            "
+            onmouseover="this.style.opacity='0.7'; this.style.transform='scale(1.1)';"
+            onmouseout="this.style.opacity='1'; this.style.transform='scale(1)';"
+            aria-label={link.name}
+            role="listitem"
+          >
+            <span set:html={link.icon} />
+            <span class="sr-only">{link.name}</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </div>
+</BaseLayout>
