@@ -7,12 +7,16 @@ interface Props {
   title?: string;
   description?: string;
   showNav?: boolean;
+  backgroundMode?: 'default' | 'dead-zone' | 'none';
+  deadZoneWidth?: string;
 }
 
 const { 
   title = 'Logan Abell', 
   description = 'Personal portfolio and blog',
-  showNav = true 
+  showNav = true,
+  backgroundMode = 'default',
+  deadZoneWidth = '42rem'
 } = Astro.props;
 ---
 
@@ -31,9 +35,11 @@ const {
   </head>
   <body style="min-height: 100vh; position: relative; overflow-x: hidden; width: 100%; margin: 0; padding: 0; background-color: #2d2d2d; color: #ffffff;">
     <!-- ASCII Background -->
-    <div style="position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0;">
-      <AsciiBackground />
-    </div>
+    {backgroundMode !== 'none' && (
+      <div style="position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0;">
+        <AsciiBackground deadZone={backgroundMode === 'dead-zone'} deadZoneWidth={deadZoneWidth} />
+      </div>
+    )}
     
     <!-- Navigation -->
     {showNav && (

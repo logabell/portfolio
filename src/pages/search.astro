@@ -3,7 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { Search, X } from 'lucide-astro';
 ---
 
-<BaseLayout title="Search | Logan Abell" description="Search blog posts">
+<BaseLayout title="Search | Logan Abell" description="Search blog posts" backgroundMode="dead-zone" deadZoneWidth="42rem">
   <div style="min-height: 100vh; padding-top: 6rem; padding-bottom: 4rem; padding-left: 1rem; padding-right: 1rem; width: 100%; overflow-x: hidden;">
     <div style="max-width: 42rem; margin-left: auto; margin-right: auto; width: 100%;">
       
@@ -125,40 +125,57 @@ import { Search, X } from 'lucide-astro';
   
   function highlightText(text: string, matches: readonly Fuse.FuseResultMatch[]): string {
     if (!matches || matches.length === 0) return text;
-    
+
     let highlighted = text;
-    const indices: [number, number][] = [];
-    
+    const wordIndices: [number, number][] = [];
+
     matches.forEach(match => {
       if (match.indices) {
         match.indices.forEach((idx: [number, number]) => {
-          indices.push(idx);
+          // Skip single-character matches
+          if (idx[1] - idx[0] < 1) return;
+
+          // Find word boundaries by looking for spaces
+          let wordStart = idx[0];
+          let wordEnd = idx[1];
+
+          // Extend backward to find start of word (space or beginning of text)
+          while (wordStart > 0 && text[wordStart - 1] !== ' ') {
+            wordStart--;
+          }
+
+          // Extend forward to find end of word (space or end of text)
+          while (wordEnd < text.length - 1 && text[wordEnd + 1] !== ' ') {
+            wordEnd++;
+          }
+
+          wordIndices.push([wordStart, wordEnd]);
         });
       }
     });
-    
+
     // Sort indices in reverse order to replace from end to start
-    indices.sort((a, b) => b[0] - a[0]);
-    
-    // Remove overlapping indices
+    wordIndices.sort((a, b) => b[0] - a[0]);
+
+    // Remove overlapping word indices
     const uniqueIndices: [number, number][] = [];
-    indices.forEach(idx => {
-      const overlap = uniqueIndices.some(u => 
-        (idx[0] >= u[0] && idx[0] <= u[1]) || 
+    wordIndices.forEach(idx => {
+      const overlap = uniqueIndices.some(u =>
+        (idx[0] >= u[0] && idx[0] <= u[1]) ||
         (idx[1] >= u[0] && idx[1] <= u[1])
       );
       if (!overlap) {
         uniqueIndices.push(idx);
       }
     });
-    
+
     uniqueIndices.forEach(([start, end]) => {
       const before = highlighted.slice(0, start);
       const match = highlighted.slice(start, end + 1);
       const after = highlighted.slice(end + 1);
-      highlighted = `${before}<mark style="background-color: #505050; color: #ffffff; padding: 0.125rem 0.25rem; border-radius: 0.125rem;">${match}</mark>${after}`;
+      highlighted = `${before}<mark style="background-color: rgba(120, 120, 120, 0.25); color: #ffffff; font-weight: 500;">${match}</mark>${after}`;
     });
-    
+
     return highlighted;
   }
   
@@ -284,9 +301,8 @@ import { Search, X } from 'lucide-astro';
   }
   
   mark {
-    background-color: #505050;
+    background-color: rgba(120, 120, 120, 0.25);
     color: #ffffff;
-    padding: 0.125rem 0.25rem;
-    border-radius: 0.125rem;
+    font-weight: 500;
   }
 </style>

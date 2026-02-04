@@ -22,6 +22,8 @@ const { Content } = await post.render();
 <BaseLayout
   title={`${post.data.title} | Logan Abell`}
   description={post.data.description}
+  backgroundMode="dead-zone"
+  deadZoneWidth="42rem"
 >
   <article style="min-height: 100vh; padding-top: 6rem; padding-bottom: 4rem; padding-left: 1rem; padding-right: 1rem; width: 100%; overflow-x: hidden;">
     <div style="max-width: 42rem; margin-left: auto; margin-right: auto; width: 100%;">

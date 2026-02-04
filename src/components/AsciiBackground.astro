@@ -42,25 +42,25 @@ const { deadZone = false, deadZoneWidth = '42rem' } = Astro.props;
     flowScale: 0.06,
     flowEvolutionSpeed: 0.0003,
     
-    // Ultra-low opacity for dead zone mode
-    baseOpacity: deadZone ? 0.02 : (prefersReducedMotion ? 0.03 : 0.06),
-    minOpacity: deadZone ? 0.01 : 0.02,
-    flowOpacityMultiplier: deadZone ? 0.8 : 1.2,
-    minTrailOpacity: deadZone ? 0.02 : 0.04,
-    
+    // Homepage: bright and visible; Dead zone: dim but readable
+    baseOpacity: deadZone ? 0.06 : (prefersReducedMotion ? 0.22 : 0.38),
+    minOpacity: deadZone ? 0.03 : 0.10,
+    flowOpacityMultiplier: deadZone ? 1.2 : 2.0,
+    minTrailOpacity: deadZone ? 0.04 : 0.15,
+
     fadeRate: 0.004,
     trailFadeRate: 0.006,
     trailLength: 60,
-    
+
     charDensity: 0.75,
     charUpdateThreshold: 0.12,
     minCharHoldTime: 25,
-    
-    maxFlickers: deadZone ? 0 : 1,
-    flickerDuration: 40,
-    flickerSpawnRate: 0.03,
-    flickerMaxBrightness: deadZone ? 40 : 60,
-    flickerMaxOpacity: deadZone ? 0.06 : 0.12,
+
+    maxFlickers: deadZone ? 1 : 2,
+    flickerDuration: deadZone ? 40 : 50,
+    flickerSpawnRate: deadZone ? 0.02 : 0.06,
+    flickerMaxBrightness: deadZone ? 60 : 160,
+    flickerMaxOpacity: deadZone ? 0.10 : 0.75,
     
     charSet: {
       sparse:   ['·', '˙', ':', '∙', '∘', '◦'],
